@@ -19,6 +19,7 @@ class DDayCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final tone = AppColors.tone(dday.colorIndex);
     final faded = s.isPast && !dday.countFromOne;
+    final thisYear = thisYearLabel(dday, today);
 
     return Card(
       child: InkWell(
@@ -57,6 +58,13 @@ class DDayCard extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (thisYear != null) ...[
+                      const SizedBox(height: 2),
+                      Text(thisYear,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall?.copyWith(color: AppColors.inkSoft.withValues(alpha: 0.8))),
+                    ],
                   ],
                 ),
               ),
@@ -99,6 +107,7 @@ class HeroDDayCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final tone = AppColors.tone(dday.colorIndex);
     final bg = AppColors.toneBg(dday.colorIndex);
+    final thisYear = thisYearLabel(dday, today);
 
     return Material(
       color: bg,
@@ -148,6 +157,10 @@ class HeroDDayCard extends StatelessWidget {
                 s.isToday ? '바로 오늘이에요 🎉' : dateLabel(dday, s.target),
                 style: t.bodyMedium?.copyWith(color: AppColors.ink.withValues(alpha: 0.65)),
               ),
+              if (thisYear != null) ...[
+                const SizedBox(height: 2),
+                Text(thisYear, style: t.bodySmall?.copyWith(color: AppColors.ink.withValues(alpha: 0.5))),
+              ],
             ],
           ),
         ),

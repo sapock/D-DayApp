@@ -43,6 +43,37 @@ DateTime? _nextLunar(LunarDate base, DateTime t) {
   return null;
 }
 
+/// 매년 반복하는 디데이가 올해 이미 지나서 다음 날짜가 내년일 때, 올해(양력)에 있었던 날짜.
+/// 음력은 해마다 양력 날짜가 바뀌어서, 지나간 올해 날짜를 따로 알려 줘요.
+/// 다음 날짜가 올해 안이거나, 반복이 아니거나, 기준 날짜보다 이전이면 null.
+DateTime? thisYearDate(DDay d, DateTime today) {
+  if (!d.repeatYearly) return null;
+  final t = dateOnly(today);
+  if (targetDate(d, t).year == t.year) return null;
+  final base = dateOnly(d.date);
+  DateTime? found;
+  if (d.lunar != null) {
+    final ly = Lunar.fromSolar(t)?.year;
+    if (ly == null) return null;
+    // 음력 11·12월은 이듬해 양력 1·2월이 되기도 해서 앞뒤 해까지 봐요.
+    for (final y in [ly - 1, ly, ly + 1]) {
+      final s = Lunar.yearly(d.lunar!, y);
+      if (s != null && s.year == t.year && !s.isAfter(t)) found = s;
+    }
+  } else {
+    final s = sameDayInYear(base, t.year);
+    if (!s.isAfter(t)) found = s;
+  }
+  if (found == null || found.isBefore(base)) return null;
+  return found;
+}
+
+/// 카드에 보이는 올해 날짜 설명. 예: "올해는 2026.02.18 (수)에 지났어요"
+String? thisYearLabel(DDay d, DateTime today) {
+  final y = thisYearDate(d, today);
+  return y == null ? null : '올해는 ${formatKoreanDate(y)}에 지났어요';
+}
+
 /// 앞으로 돌아올 날짜들 (알림 예약과 위젯에 써요). 반복이 아니면 하나뿐이에요.
 List<DateTime> upcomingTargets(DDay d, DateTime today, int count) {
   var cur = targetDate(d, today);
