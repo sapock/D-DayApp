@@ -8,7 +8,7 @@
 | 항목 | 상태 |
 |---|---|
 | 웹앱 | https://sapock.github.io/D-DayApp/ 배포됨 (음력, 구글 백업 포함) |
-| APK | `v1.0.1` → Releases에 `dday-1.0.1.apk` 업로드됨 |
+| APK | `v1.0.2` → Releases에 `dday-1.0.2.apk` 업로드됨 (arm64 전용) |
 | GitHub Pages | 켜짐 (Source: GitHub Actions) |
 | 서명 키 Secrets | 등록됨 (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`=`dday`, `ANDROID_KEY_PASSWORD`). 키 파일 `dday-release.jks`는 사용자가 따로 보관하며 저장소에 없다 |
 | Google OAuth | 설정 완료. 웹 클라이언트 ID는 저장소 **Variables**의 `GOOGLE_WEB_CLIENT_ID`. Android 클라이언트(패키지 `com.ourfamily.dday` + 릴리스 키 SHA-1) 등록됨. 동의 화면은 "테스트" 상태, 가족 계정은 테스트 사용자로 등록 |
@@ -92,7 +92,7 @@ assets/icon/                    앱 아이콘 원본 (flutter_launcher_icons 입
 10. 저장 키 `ddays.v1`, `settings.v1`. 모델에 필드를 추가할 때는 `fromJson`에서 기본값을 꼭 준다 (기존 데이터 호환).
 11. 이 저장소를 만든 Windows PC에서는 경로가 너무 길어 `dart run flutter_launcher_icons`가 실패했다. 아이콘을 다시 만들면 `android/app/src/main/res/drawable-*/ic_launcher_foreground.png`까지 **모두** 커밋됐는지 확인한다 (빠지면 `processReleaseResources`에서 APK 빌드 실패).
 12. Actions 로그는 로그인 없이 API로 받을 수 없고, 비로그인 API는 시간당 60회 제한이 있다. 빌드 상태를 반복 조회할 때 주의.
-13. **APK 크기**: APK는 `--target-platform android-arm64`로 arm64만 빌드한다 (3개 ABI를 모두 넣으면 59MB였다). 폰트는 `google_fonts_lite.dart`의 `GoogleFontsLite`만 쓴다. `package:google_fonts/google_fonts.dart`를 import하면 모든 폰트 메서드가 다시 들어가 앱이 커진다.
+13. **APK 크기**: APK는 `--target-platform android-arm64`로 arm64만 빌드한다 (3개 ABI를 모두 넣으면 59MB, arm64만 넣으면 22.8MB). 폰트는 `GoogleFonts.notoSansKrTextTheme()`처럼 **메서드를 직접 부른다**. `GoogleFontsLite.getTextTheme('이름')`은 폰트 이름표 전체가 앱에 들어가 오히려 `libapp.so`가 1.1MB 커졌다 (v1.0.2에서 확인 후 되돌림).
 
 ## 디자인 방향
 "너무 딱딱하지 않게, 너무 화려하거나 귀엽기만 하지 않게, 칙칙하지도 않게."
