@@ -92,4 +92,37 @@ void main() {
       }
     }
   });
+
+  group('올해 날짜 (thisYearDate)', () {
+    final today = DateTime(2026, 12, 11);
+    DDay solar(DateTime d, {bool repeat = true}) => DDay(id: 's', title: '양력', date: d, repeatYearly: repeat);
+
+    test('음력: 올해 지났으면 올해 양력 날짜를 알려 줘요', () {
+      final d = lunarDay(const LunarDate(1975, 1, 2));
+      expect(statusOf(d, today).target, DateTime(2027, 2, 8));
+      expect(thisYearDate(d, today), DateTime(2026, 2, 18));
+      expect(thisYearLabel(d, today), '올해는 2026.02.18 (수)에 지났어요');
+    });
+    test('음력 12월: 지난 음력 해의 날짜가 올해 양력 1·2월이면 그 날', () {
+      final d = lunarDay(const LunarDate(1980, 12, 20));
+      final y = thisYearDate(d, today)!;
+      expect(y, Lunar.toSolar(const LunarDate(2025, 12, 20)));
+      expect(y.year, 2026);
+    });
+    test('음력: 올해 아직 안 왔으면 없음', () {
+      expect(thisYearDate(lunarDay(const LunarDate(1990, 11, 15)), today), isNull);
+    });
+    test('양력: 올해 지났으면 올해 날짜', () {
+      expect(thisYearDate(solar(DateTime(1990, 3, 14)), today), DateTime(2026, 3, 14));
+    });
+    test('양력: 올해 아직이면 없음', () {
+      expect(thisYearDate(solar(DateTime(2000, 12, 20)), today), isNull);
+    });
+    test('반복이 아니면 없음', () {
+      expect(thisYearDate(solar(DateTime(2026, 3, 14), repeat: false), today), isNull);
+    });
+    test('기준 날짜보다 앞선 날은 알려 주지 않아요', () {
+      expect(thisYearDate(solar(DateTime(2027, 1, 5)), today), isNull);
+    });
+  });
 }
