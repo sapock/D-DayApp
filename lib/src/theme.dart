@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-// 전체 google_fonts.dart를 쓰면 모든 폰트 메서드가 앱에 들어가서, 크기가 작은 Lite 방식을 써요.
-import 'package:google_fonts/google_fonts_lite.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// 따뜻하고 차분한 톤. 너무 쨍하지 않게, 그렇다고 칙칙하지도 않게.
 class AppColors {
@@ -33,7 +32,7 @@ ThemeData buildTheme() {
     onSurface: AppColors.ink,
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
-  final text = GoogleFontsLite.getTextTheme('Noto Sans KR', base.textTheme).apply(
+  final text = GoogleFonts.notoSansKrTextTheme(base.textTheme).apply(
     bodyColor: AppColors.ink,
     displayColor: AppColors.ink,
   );
