@@ -1,0 +1,154 @@
+# 우리 디데이 배포
+#
+# - main 브랜치에 push      → 테스트 후 웹앱(GitHub Pages)만 다시 배포
+# - v1.2.0 같은 태그를 push → 테스트 후 웹앱 배포 + 안드로이드 APK를 Releases에 올림
+# - Actions 탭에서 수동 실행도 가능 (APK는 태그일 때만 올라가요)
+name: 빌드와 배포
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  test:
+    name: 테스트
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  web:
+    name: 웹앱 빌드
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: 주소 계산
+        id: urls
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          repo='${{ github.event.repository.name }}'
+          echo "base=/${repo}/" >> "$GITHUB_OUTPUT"
+          echo "web=https://${owner}.github.io/${repo}/" >> "$GITHUB_OUTPUT"
+          echo "releases=https://github.com/${{ github.repository }}/releases/latest" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - name: flutter build web
+        run: |
+          flutter build web --release \
+            --base-href "${{ steps.urls.outputs.base }}" \
+            --dart-define=WEB_URL="${{ steps.urls.outputs.web }}" \
+            --dart-define=RELEASES_URL="${{ steps.urls.outputs.releases }}" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${{ vars.GOOGLE_WEB_CLIENT_ID }}" \
+            --dart-define=APP_VERSION="${{ github.ref_type == 'tag' && github.ref_name || format('web-{0}', github.run_number) }}"
+          # 주소를 잘못 들어와도 앱이 열리도록
+          cp build/web/index.html build/web/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-web:
+    name: 웹앱 배포
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  android:
+    name: 안드로이드 APK
+    needs: test
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 서명 키 준비
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 시크릿이 없어요. SETUP.md의 '서명 키 만들기'를 먼저 해 주세요."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+          cat > android/key.properties <<EOF
+          storeFile=app/release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}
+          EOF
+
+      - name: 주소 계산
+        id: urls
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "web=https://${owner}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - run: flutter pub get
+      - name: flutter build apk
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.urls.outputs.version }}" \
+            --build-number="${{ github.run_number }}" \
+            --dart-define=WEB_URL="${{ steps.urls.outputs.web }}" \
+            --dart-define=RELEASES_URL="https://github.com/${{ github.repository }}/releases/latest" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${{ vars.GOOGLE_WEB_CLIENT_ID }}" \
+            --dart-define=APP_VERSION="${{ github.ref_name }}"
+          mv build/app/outputs/flutter-apk/app-release.apk "dday-${{ steps.urls.outputs.version }}.apk"
+
+      - name: Releases에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dday-${{ steps.urls.outputs.version }}.apk
+          name: 우리 디데이 ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## 설치 방법 (갤럭시)
+            1. 아래 **Assets**에서 `dday-${{ steps.urls.outputs.version }}.apk`를 눌러 내려받아요.
+            2. 내려받은 파일을 열고, "출처를 알 수 없는 앱" 허용을 물어보면 허용해 주세요.
+            3. 이미 설치되어 있다면 그대로 덮어 설치하면 돼요 (목록은 그대로 남아요).
+
+            아이폰은 웹앱을 쓰세요: ${{ steps.urls.outputs.web }}
+            (Safari로 열고 공유 버튼 → "홈 화면에 추가")
