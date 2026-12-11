@@ -129,8 +129,8 @@ class _ImportScreenState extends State<ImportScreen> {
                     secondary: EmojiBadge(emoji: parsed[i].emoji, colorIndex: parsed[i].colorIndex, size: 40),
                     title: Text(parsed[i].title),
                     subtitle: Text(_duplicates.contains(i)
-                        ? '${formatKoreanDate(parsed[i].date)} · 이미 있어요'
-                        : formatKoreanDate(parsed[i].date)),
+                        ? '${dateLabel(parsed[i], parsed[i].date)} · 이미 있어요'
+                        : dateLabel(parsed[i], parsed[i].date)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
                 ),

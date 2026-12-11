@@ -109,7 +109,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                     onChanged: (v) => setState(() => v! ? _selected.add(d.id) : _selected.remove(d.id)),
                     secondary: EmojiBadge(emoji: d.emoji, colorIndex: d.colorIndex, size: 40),
                     title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(formatKoreanDate(d.date)),
+                    subtitle: Text(dateLabel(d, d.date)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
               ],

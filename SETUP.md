@@ -112,7 +112,7 @@ https://github.com/sapock/D-DayApp/settings/variables/actions 에서 **New repos
 
 > 클라이언트 ID는 비밀번호가 아니라서 Secrets가 아닌 **Variables**에 넣어요.
 
-그다음 새 태그(예: `v1.0.1`)를 push하면 웹앱과 APK 모두에서 백업 기능이 켜져요.
+그다음 `main`에 push하면 웹앱에서, 새 태그(예: `v1.0.1`)를 push하면 APK에서 백업 기능이 켜져요.
 
 ---
 

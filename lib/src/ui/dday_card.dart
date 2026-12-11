@@ -43,7 +43,7 @@ class DDayCard extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(formatKoreanDate(s.target),
+                          child: Text(dateLabel(dday, s.target),
                               overflow: TextOverflow.ellipsis,
                               style: t.bodySmall?.copyWith(color: AppColors.inkSoft)),
                         ),
@@ -145,7 +145,7 @@ class HeroDDayCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                s.isToday ? '바로 오늘이에요 🎉' : formatKoreanDate(s.target),
+                s.isToday ? '바로 오늘이에요 🎉' : dateLabel(dday, s.target),
                 style: t.bodyMedium?.copyWith(color: AppColors.ink.withValues(alpha: 0.65)),
               ),
             ],

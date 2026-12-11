@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/dday.dart';
 import '../models/dday_calc.dart';
+import '../models/lunar.dart';
 import '../services/services.dart';
 import '../theme.dart';
 import 'home_screen.dart' show confirmDelete;
+import 'lunar_picker.dart';
 import 'share_sheet.dart';
 
 const kEmojis = ['📅', '🎂', '💍', '❤️', '✈️', '🎓', '👶', '🏠', '🎉', '🌸', '⭐', '🐶', '💼', '🏥', '📚', '🙏'];
@@ -23,6 +25,7 @@ class _EditScreenState extends State<EditScreen> {
   late final TextEditingController _title;
   late final TextEditingController _memo;
   late DateTime _date;
+  LunarDate? _lunar;
   late String _emoji;
   late int _color;
   late bool _repeat;
@@ -40,6 +43,7 @@ class _EditScreenState extends State<EditScreen> {
     _title = TextEditingController(text: d?.title ?? '');
     _memo = TextEditingController(text: d?.memo ?? '');
     _date = d?.date ?? dateOnly(DateTime.now());
+    _lunar = d?.lunar;
     _emoji = d?.emoji ?? kEmojis.first;
     _color = d?.colorIndex ?? 0;
     _repeat = d?.repeatYearly ?? false;
@@ -61,6 +65,7 @@ class _EditScreenState extends State<EditScreen> {
         id: widget.initial?.id ?? DDay.newId(),
         title: _title.text.trim(),
         date: _date,
+        lunar: _lunar,
         emoji: _emoji,
         colorIndex: _color,
         repeatYearly: _repeat,
@@ -81,6 +86,16 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Future<void> _pickDate() async {
+    if (_lunar != null) {
+      final l = await showLunarPicker(context, _lunar!);
+      if (l != null) {
+        setState(() {
+          _lunar = l;
+          _date = DDay.solarOf(l);
+        });
+      }
+      return;
+    }
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -168,7 +183,36 @@ class _EditScreenState extends State<EditScreen> {
           ),
           const SizedBox(height: 20),
 
-          _Label('날짜'),
+          Row(
+            children: [
+              Expanded(child: _Label('날짜')),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    selectedBackgroundColor: AppColors.toneBg(_color),
+                    selectedForegroundColor: AppColors.ink,
+                    side: const BorderSide(color: AppColors.line),
+                  ),
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('양력')),
+                    ButtonSegment(value: true, label: Text('음력')),
+                  ],
+                  selected: {_lunar != null},
+                  onSelectionChanged: (v) => setState(() {
+                    if (v.first) {
+                      _lunar = Lunar.fromSolar(_date) ?? const LunarDate(2000, 1, 1);
+                      _date = DDay.solarOf(_lunar!);
+                    } else {
+                      _lunar = null;
+                    }
+                  }),
+                ),
+              ),
+            ],
+          ),
           Material(
             color: AppColors.surface,
             shape: RoundedRectangleBorder(
@@ -177,8 +221,11 @@ class _EditScreenState extends State<EditScreen> {
             ),
             child: ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              leading: const Icon(Icons.calendar_today_outlined, size: 20),
-              title: Text(formatKoreanDate(_date)),
+              leading: Icon(_lunar == null ? Icons.calendar_today_outlined : Icons.dark_mode_outlined, size: 20),
+              title: Text(_lunar == null ? formatKoreanDate(_date) : formatLunar(_lunar!)),
+              subtitle: _lunar == null
+                  ? null
+                  : Text('양력 ${formatKoreanDate(_date)}', style: t.bodySmall?.copyWith(color: AppColors.inkSoft)),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _pickDate,
             ),
@@ -186,7 +233,7 @@ class _EditScreenState extends State<EditScreen> {
           const SizedBox(height: 8),
           _SwitchRow(
             title: '매년 반복',
-            subtitle: '생일, 결혼기념일처럼 해마다 돌아오는 날',
+            subtitle: _lunar == null ? '생일, 결혼기념일처럼 해마다 돌아오는 날' : '해마다 같은 음력 날짜로 돌아와요 (윤달은 평달로 챙겨요)',
             value: _repeat,
             onChanged: (v) => setState(() => _repeat = v),
           ),

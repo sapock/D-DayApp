@@ -84,10 +84,8 @@ class NativeFeaturesImpl implements NativeFeatures {
     final plan = <({tz.TZDateTime at, String title, String body})>[];
     for (final d in store.items) {
       if (d.notifyOffsets.isEmpty) continue;
-      // 반복 디데이는 올해와 내년 것까지 미리 예약해요 (앱을 오래 안 열어도 놓치지 않게).
-      final targets = <DateTime>{targetDate(d, today)};
-      if (d.repeatYearly) targets.add(sameDayInYear(d.date, targetDate(d, today).year + 1));
-      for (final target in targets) {
+      // 반복 디데이는 다음 두 번까지 미리 예약해요 (앱을 오래 안 열어도 놓치지 않게).
+      for (final target in upcomingTargets(d, today, 2)) {
         for (final off in d.notifyOffsets) {
           final day = target.subtract(Duration(days: off));
           final at = tz.TZDateTime(tz.local, day.year, day.month, day.day, s.notifyHour, s.notifyMinute);
@@ -114,7 +112,7 @@ class NativeFeaturesImpl implements NativeFeatures {
 
   String _body(DDay d, int off, DateTime target) {
     if (off == 0) return d.memo.isNotEmpty ? d.memo : '바로 오늘이에요!';
-    return '${formatKoreanDate(target)}까지 $off일 남았어요';
+    return '${dateLabel(d, target)}까지 $off일 남았어요';
   }
 
   Future<void> _updateWidget(DDayStore store) async {
@@ -138,6 +136,15 @@ class NativeFeaturesImpl implements NativeFeatures {
       HomeWidget.saveWidgetData<String>('w_color', pick == null ? null : hex(AppColors.tone(pick.colorIndex).toARGB32())),
       HomeWidget.saveWidgetData<bool>('w_repeat', pick?.repeatYearly ?? false),
       HomeWidget.saveWidgetData<bool>('w_fromOne', pick?.countFromOne ?? false),
+      // 매년 반복이면 앞으로 돌아올 날짜를 미리 계산해 넘겨요 (음력은 위젯이 직접 계산할 수 없어서).
+      HomeWidget.saveWidgetData<String>(
+        'w_targets',
+        pick == null || !pick.repeatYearly ? null : upcomingTargets(pick, today, 10).map(ymd).join(','),
+      ),
+      HomeWidget.saveWidgetData<String>(
+        'w_lunar',
+        pick?.lunar == null ? null : '음력 ${pick!.lunar!.month}.${pick.lunar!.day}',
+      ),
     ]);
     await HomeWidget.updateWidget(qualifiedAndroidName: _widgetProvider);
   }

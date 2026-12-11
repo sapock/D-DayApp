@@ -37,6 +37,8 @@ class DdayWidgetProvider : HomeWidgetProvider() {
                     LocalDate.parse(date),
                     widgetData.getBoolean("w_repeat", false),
                     widgetData.getBoolean("w_fromOne", false),
+                    widgetData.getString("w_targets", null),
+                    widgetData.getString("w_lunar", null),
                 )
                 views.setTextViewText(R.id.widget_emoji, widgetData.getString("w_emoji", "📅"))
                 views.setTextViewText(R.id.widget_title, title)
@@ -53,12 +55,24 @@ class DdayWidgetProvider : HomeWidgetProvider() {
     }
 
     /** Dart 쪽 statusOf()와 같은 규칙. (표시 글자, 날짜 설명) */
-    private fun status(base: LocalDate, repeat: Boolean, fromOne: Boolean): Pair<String, String> {
+    private fun status(
+        base: LocalDate,
+        repeat: Boolean,
+        fromOne: Boolean,
+        targets: String?,
+        lunarLabel: String?,
+    ): Pair<String, String> {
         val today = LocalDate.now()
         var target = base
         if (repeat && base.isBefore(today)) {
-            target = sameDay(base, today.year)
-            if (target.isBefore(today)) target = sameDay(base, today.year + 1)
+            // 앱이 미리 계산해 둔 날짜(음력 반복 포함) 중 오늘 이후 첫 날.
+            val upcoming = targets?.split(",")?.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?.firstOrNull { !it.isBefore(today) }
+            target = when {
+                upcoming != null -> upcoming
+                lunarLabel != null -> base // 음력인데 미리 계산한 날짜가 다 지났으면 앱을 열 때까지 그대로
+                else -> sameDay(base, today.year).let { if (it.isBefore(today)) sameDay(base, today.year + 1) else it }
+            }
         }
         val diff = ChronoUnit.DAYS.between(today, target)
         val label = when {
@@ -71,7 +85,8 @@ class DdayWidgetProvider : HomeWidgetProvider() {
         val dateText = "%d.%02d.%02d (%s)".format(
             target.year, target.monthValue, target.dayOfMonth, weekdays[target.dayOfWeek.value - 1],
         )
-        return Pair(label, if (diff == 0L) "바로 오늘이에요" else dateText)
+        val dateWithLunar = if (lunarLabel != null) "$lunarLabel · $dateText" else dateText
+        return Pair(label, if (diff == 0L) "바로 오늘이에요" else dateWithLunar)
     }
 
     private fun sameDay(base: LocalDate, year: Int): LocalDate =

@@ -49,7 +49,7 @@ class ShareCodec {
     final lines = StringBuffer()
       ..writeln('🗓 디데이 ${items.length}개를 보냈어요');
     for (final d in items) {
-      lines.writeln('· ${d.emoji} ${d.title} (${formatKoreanDate(d.date)})');
+      lines.writeln('· ${d.emoji} ${d.title} (${dateLabel(d, d.date)})');
     }
     lines
       ..writeln()
