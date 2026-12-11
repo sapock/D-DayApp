@@ -131,7 +131,9 @@ jobs:
       - run: flutter pub get
       - name: flutter build apk
         run: |
+          # 갤럭시(arm64)용만 넣어 APK 크기를 줄여요. 32비트·x86 기기는 지원하지 않아요.
           flutter build apk --release \
+            --target-platform android-arm64 \
             --build-name="${{ steps.urls.outputs.version }}" \
             --build-number="${{ github.run_number }}" \
             --dart-define=WEB_URL="${{ steps.urls.outputs.web }}" \

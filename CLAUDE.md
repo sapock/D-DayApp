@@ -92,6 +92,7 @@ assets/icon/                    앱 아이콘 원본 (flutter_launcher_icons 입
 10. 저장 키 `ddays.v1`, `settings.v1`. 모델에 필드를 추가할 때는 `fromJson`에서 기본값을 꼭 준다 (기존 데이터 호환).
 11. 이 저장소를 만든 Windows PC에서는 경로가 너무 길어 `dart run flutter_launcher_icons`가 실패했다. 아이콘을 다시 만들면 `android/app/src/main/res/drawable-*/ic_launcher_foreground.png`까지 **모두** 커밋됐는지 확인한다 (빠지면 `processReleaseResources`에서 APK 빌드 실패).
 12. Actions 로그는 로그인 없이 API로 받을 수 없고, 비로그인 API는 시간당 60회 제한이 있다. 빌드 상태를 반복 조회할 때 주의.
+13. **APK 크기**: APK는 `--target-platform android-arm64`로 arm64만 빌드한다 (3개 ABI를 모두 넣으면 59MB였다). 폰트는 `google_fonts_lite.dart`의 `GoogleFontsLite`만 쓴다. `package:google_fonts/google_fonts.dart`를 import하면 모든 폰트 메서드가 다시 들어가 앱이 커진다.
 
 ## 디자인 방향
 "너무 딱딱하지 않게, 너무 화려하거나 귀엽기만 하지 않게, 칙칙하지도 않게."
