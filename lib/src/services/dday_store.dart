@@ -151,6 +151,23 @@ class DDayStore extends ChangeNotifier {
     await _saveItems();
   }
 
+  /// 백업과 합치기: [incoming] 중 지금 목록에 없는 것만 골라요.
+  /// 같은 id이거나, 제목과 날짜가 같으면 이미 있는 것으로 봐요 (가져오기 화면과 같은 기준).
+  static List<DDay> newItemsFrom(List<DDay> existing, List<DDay> incoming) {
+    final ids = existing.map((e) => e.id).toSet();
+    final keys = existing.map(_dupKey).toSet();
+    final out = <DDay>[];
+    for (final d in incoming) {
+      if (ids.contains(d.id) || keys.contains(_dupKey(d))) continue;
+      ids.add(d.id);
+      keys.add(_dupKey(d));
+      out.add(d);
+    }
+    return out;
+  }
+
+  static String _dupKey(DDay d) => '${d.title}|${ymd(d.date)}';
+
   /// 구글 드라이브에 올릴 백업 내용.
   String exportBackup() => jsonEncode({
         'app': 'dday',

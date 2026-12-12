@@ -1,5 +1,6 @@
 import 'package:dday/src/models/dday.dart';
 import 'package:dday/src/models/dday_calc.dart';
+import 'package:dday/src/services/dday_store.dart';
 import 'package:dday/src/services/share_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +62,27 @@ void main() {
     test('엉뚱한 글은 무시', () {
       expect(ShareCodec.tryParse('안녕하세요'), isNull);
       expect(ShareCodec.tryParse('import=v1.garbage!!'), isNull);
+    });
+  });
+
+  group('백업 합치기 (newItemsFrom)', () {
+    DDay d(String id, String title, DateTime date) => DDay(id: id, title: title, date: date);
+    final mine = [d('a', '여행', DateTime(2027, 5, 1)), d('b', '생일', DateTime(1990, 3, 14))];
+
+    test('지금 목록에 없는 것만 골라요', () {
+      final backup = [
+        d('a', '여행', DateTime(2027, 5, 1)), // 같은 id
+        d('x', '생일', DateTime(1990, 3, 14)), // 다른 id지만 제목·날짜가 같음
+        d('c', '결혼기념일', DateTime(2010, 10, 3)),
+      ];
+      expect(DDayStore.newItemsFrom(mine, backup).map((e) => e.id), ['c']);
+    });
+    test('백업 안에서 겹치는 것도 한 번만', () {
+      final backup = [d('c', '시험', DateTime(2027, 1, 1)), d('d', '시험', DateTime(2027, 1, 1))];
+      expect(DDayStore.newItemsFrom(mine, backup).length, 1);
+    });
+    test('지금 목록이 비어 있으면 전부', () {
+      expect(DDayStore.newItemsFrom(const [], mine).length, 2);
     });
   });
 }

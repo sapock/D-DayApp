@@ -114,14 +114,6 @@ class DriveBackup {
     return ((jsonDecode(res.body) as Map)['user'] as Map)['emailAddress'] as String;
   }
 
-  /// 구글 계정을 연결하고 이메일을 돌려줘요.
-  Future<String> connect() async {
-    final token = (await _token(interactive: true))!;
-    final email = await _email(token);
-    await store.updateSettings(store.settings.copyWith(driveEmail: email));
-    return email;
-  }
-
   Future<void> disconnect() async {
     try {
       if (_initialized) await _gsi.disconnect();
@@ -155,8 +147,18 @@ class DriveBackup {
     await store.updateSettings(store.settings.copyWith(lastBackupAt: DateTime.now()));
   }
 
-  Future<BackupInfo?> latestBackup() async {
+  /// 구글 계정을 연결하고, 드라이브에 있는 백업도 함께 찾아요.
+  /// 웹에서는 토큰을 조용히 다시 받지 못할 수 있어서, 한 번 받은 토큰으로 둘 다 해요.
+  Future<({String email, BackupInfo? backup})> connectAndFindBackup() async {
     final token = (await _token(interactive: true))!;
+    final email = await _email(token);
+    await store.updateSettings(store.settings.copyWith(driveEmail: email));
+    return (email: email, backup: await _latest(token));
+  }
+
+  Future<BackupInfo?> latestBackup() async => _latest((await _token(interactive: true))!);
+
+  Future<BackupInfo?> _latest(String token) async {
     final f = await _findFile(token);
     if (f == null) return null;
     final res = await _send(token, 'GET', Uri.parse('$_api/files/${f.id}?alt=media'));
