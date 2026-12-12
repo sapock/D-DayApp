@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../models/dday_calc.dart';
+import '../services/dday_store.dart';
 import '../services/drive_backup.dart';
 import '../services/services.dart';
 import '../theme.dart';
@@ -38,9 +39,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// 계정을 연결해요. 드라이브에 지금 목록에 없는 백업이 있으면 불러올지 물어봐요.
   Future<void> _connect() => _run(() async {
-        final email = await drive.connect();
-        if (mounted) _toast('$email 계정에 연결했어요');
+        final r = await drive.connectAndFindBackup();
+        if (!mounted) return;
+        _toast('${r.email} 계정에 연결했어요');
+        final b = r.backup;
+        if (b != null && DDayStore.newItemsFrom(store.items, b.items).isNotEmpty) {
+          await _askRestore(b, afterConnect: true);
+        }
+      });
+
+  /// 연결하기 전에도 바로 백업을 불러올 수 있게 (새 휴대폰).
+  Future<void> _connectAndRestore() => _run(() async {
+        final r = await drive.connectAndFindBackup();
+        if (!mounted) return;
+        if (r.backup == null) {
+          _toast('${r.email} 드라이브에는 백업이 아직 없어요');
+          return;
+        }
+        await _askRestore(r.backup!);
       });
 
   Future<void> _backup() => _run(() async {
@@ -50,30 +68,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _restore() => _run(() async {
         final info = await drive.latestBackup();
+        if (!mounted) return;
         if (info == null) {
-          if (mounted) _toast('드라이브에 백업이 아직 없어요');
+          _toast('드라이브에 백업이 아직 없어요');
           return;
         }
-        if (!mounted) return;
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('백업에서 복원할까요?'),
-            content: Text(
-              '${_fmtDateTime(info.modifiedAt)}에 백업한 디데이 ${info.items.length}개로 '
-              '지금 목록(${store.items.length}개)을 바꿔요.',
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-              TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('복원')),
-            ],
-          ),
-        );
-        if (ok == true) {
-          await store.replaceAll(info.items);
-          if (mounted) _toast('디데이 ${info.items.length}개를 복원했어요');
-        }
+        await _askRestore(info);
       });
+
+  /// 백업을 지금 목록과 합칠지, 지금 목록을 백업으로 바꿀지 물어봐요.
+  Future<void> _askRestore(BackupInfo info, {bool afterConnect = false}) async {
+    final current = store.items;
+    final added = DDayStore.newItemsFrom(current, info.items);
+    final when = _fmtDateTime(info.modifiedAt);
+    final t = Theme.of(context).textTheme;
+
+    final String body;
+    if (current.isEmpty) {
+      body = '$when에 백업한 디데이 ${info.items.length}개를 불러와요.';
+    } else if (added.isEmpty) {
+      body = '$when에 백업한 디데이 ${info.items.length}개는 모두 지금 목록에 있어요.\n\n'
+          '지금 목록(${current.length}개)을 백업 내용으로 바꿀 수는 있어요.';
+    } else {
+      body = '$when에 백업한 디데이가 ${info.items.length}개 있어요.\n\n'
+          '· 합치기: 지금 목록(${current.length}개)은 그대로 두고, 없는 ${added.length}개만 더해요\n'
+          '· 바꾸기: 지금 목록을 지우고 백업 내용으로 바꿔요';
+    }
+
+    final choice = await showDialog<_RestoreChoice>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(afterConnect ? '드라이브에 백업이 있어요' : '백업을 불러올까요?'),
+        content: Text(body, style: t.bodyMedium),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(afterConnect ? '나중에' : '취소'),
+          ),
+          if (current.isEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, _RestoreChoice.replace),
+              child: const Text('불러오기'),
+            )
+          else ...[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, _RestoreChoice.replace),
+              child: const Text('바꾸기', style: TextStyle(color: Color(0xFFC0563E))),
+            ),
+            if (added.isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, _RestoreChoice.merge),
+                child: const Text('합치기'),
+              ),
+          ],
+        ],
+      ),
+    );
+
+    switch (choice) {
+      case _RestoreChoice.merge:
+        await store.addAll(added);
+        if (mounted) _toast('디데이 ${added.length}개를 더했어요');
+      case _RestoreChoice.replace:
+        await store.replaceAll(info.items);
+        if (mounted) _toast('디데이 ${info.items.length}개를 불러왔어요');
+      case null:
+        break;
+    }
+  }
 
   Future<void> _disconnect() => _run(() async {
         await drive.disconnect();
@@ -158,6 +220,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     trailing: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
                     onTap: connected || _busy ? null : _connect,
                   ),
+                  if (!connected) ...[
+                    const Divider(indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(Icons.settings_backup_restore_rounded),
+                      title: const Text('백업 불러오기'),
+                      subtitle: const Text('전에 쓰던 휴대폰에서 백업했다면 눌러 주세요'),
+                      enabled: !_busy,
+                      onTap: _connectAndRestore,
+                    ),
+                  ],
                   if (connected) ...[
                     const Divider(indent: 16, endIndent: 16),
                     ListTile(
@@ -168,8 +240,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     ListTile(
                       leading: const Icon(Icons.settings_backup_restore_rounded),
-                      title: const Text('백업에서 복원하기'),
-                      subtitle: const Text('새 휴대폰으로 바꿨을 때'),
+                      title: const Text('백업 불러오기'),
+                      subtitle: const Text('지금 목록과 합치거나, 백업 내용으로 바꿔요'),
                       enabled: !_busy,
                       onTap: _restore,
                     ),
@@ -248,3 +320,5 @@ class _Group extends StatelessWidget {
         child: Column(children: children),
       );
 }
+
+enum _RestoreChoice { replace, merge }
